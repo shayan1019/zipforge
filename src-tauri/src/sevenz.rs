@@ -2,11 +2,12 @@
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
+use std::fs;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Emitter, Manager};
 
 #[cfg(windows)]
@@ -273,9 +274,37 @@ fn format_task_error(error_lines: &[String], code: Option<i32>) -> String {
 
 // ---------- list ----------
 
+/// Tiny in-memory cache so reopening the same archive is instant: 7-Zip's
+/// `l -slt` plus the Rust parse is the dominant cost of "opening" a large
+/// archive, and most of the time the file has not changed since last time.
+static LIST_CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, (SystemTime, u64, Listing)>>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+
+fn cache_listing(path: &str, listing: &Listing) {
+    if let Ok(meta) = fs::metadata(path) {
+        if let (Ok(mtime), Ok(mut cache)) = (meta.modified(), LIST_CACHE.lock()) {
+            cache.insert(path.to_string(), (mtime, meta.len(), listing.clone()));
+        }
+    }
+}
+
 pub fn list_archive(app: &AppHandle, path: &str, password: Option<&str>) -> Result<Listing, String> {
+    // cache hit?
+    if let Ok(meta) = fs::metadata(path) {
+        if let Ok(mtime) = meta.modified() {
+            if let Ok(cache) = LIST_CACHE.lock() {
+                if let Some((mt, sz, listing)) = cache.get(path) {
+                    if *mt == mtime && *sz == meta.len() {
+                        return Ok(listing.clone());
+                    }
+                }
+            }
+        }
+    }
     if compressed_tar(path) {
-        return list_compressed_tar(app, path);
+        let listing = list_compressed_tar(app, path)?;
+        cache_listing(path, &listing);
+        return Ok(listing);
     }
     let mut c = base_cmd(app)?;
     c.arg("l")
@@ -308,7 +337,9 @@ pub fn list_archive(app: &AppHandle, path: &str, password: Option<&str>) -> Resu
             .to_string();
         return Err(format!("Arşiv açılamadı: {msg}"));
     }
-    parse_slt(path, &stdout)
+    let listing = parse_slt(path, &stdout)?;
+    cache_listing(path, &listing);
+    Ok(listing)
 }
 
 #[derive(Default)]
@@ -936,6 +967,9 @@ pub fn extract_archive(
     // `-bb1` makes 7-Zip name every finished file; without it the console only
     // repaints the percentage line and the status bar stays anonymous.
     c.arg("x").arg("-y").arg("-sccUTF-8").arg("-bsp1").arg("-bb1");
+    if path.to_ascii_lowercase().ends_with(".7z") {
+        c.arg("-mmt=on");
+    }
     c.arg(ow);
     if let Some(p) = password {
         if !p.is_empty() {
@@ -1033,6 +1067,94 @@ fn relativize(sources: &[String]) -> (Option<PathBuf>, Vec<String>) {
     (Some(base), args)
 }
 
+/// Extensions that are already compressed / high-entropy: compressing them
+/// again only burns CPU, so we store them instead.
+fn incompressible_ext(ext: &str) -> bool {
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "mp4" | "mkv" | "avi" | "mov" | "webm" | "m4v" | "wmv" | "flv"
+            | "mp3" | "aac" | "flac" | "ogg" | "opus" | "wav" | "wma" | "m4a"
+            | "jpg" | "jpeg" | "png" | "gif" | "webp" | "heic" | "heif" | "bmp" | "tiff"
+            | "zip" | "7z" | "rar" | "gz" | "bz2" | "xz" | "zst" | "tgz" | "tbz2" | "txz"
+            | "pdf" | "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp"
+            | "exe" | "dll" | "so" | "dylib" | "bin" | "iso" | "dmg" | "deb" | "rpm"
+            | "apk" | "ipa" | "msi" | "cab" | "wasm"
+    )
+}
+
+fn shannon_entropy(data: &[u8]) -> f64 {
+    if data.is_empty() {
+        return 0.0;
+    }
+    let mut counts = [0u64; 256];
+    for &b in data {
+        counts[b as usize] += 1;
+    }
+    let n = data.len() as f64;
+    let mut e = 0.0;
+    for &c in &counts {
+        if c == 0 {
+            continue;
+        }
+        let p = c as f64 / n;
+        e -= p * p.log2();
+    }
+    e
+}
+
+/// Fraction (0..=1) of the payload bytes that are incompressible, by extension
+/// plus a small entropy sample. Cheap enough to run before every create.
+fn incompressible_ratio(sources: &[String]) -> f64 {
+    let mut total: u64 = 0;
+    let mut incomp: u64 = 0;
+    let mut sampled: usize = 0;
+    let mut stack: Vec<String> = sources.to_vec();
+    while let Some(p) = stack.pop() {
+        let meta = match fs::metadata(&p) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        if meta.is_dir() {
+            if let Ok(rd) = fs::read_dir(&p) {
+                for e in rd.flatten() {
+                    stack.push(e.path().to_string_lossy().to_string());
+                }
+            }
+            continue;
+        }
+        if !meta.is_file() {
+            continue;
+        }
+        let size = meta.len();
+        total = total.saturating_add(size);
+        let ext = std::path::Path::new(&p)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("");
+        let mut is_inc = incompressible_ext(ext);
+        if !is_inc && sampled < 24 && size >= 4096 {
+            sampled += 1;
+            if let Ok(mut f) = fs::File::open(&p) {
+                use std::io::Read;
+                let mut buf = vec![0u8; 65536.min(size as usize)];
+                let n = f.read(&mut buf).unwrap_or(0);
+                buf.truncate(n);
+                if n >= 4096 && shannon_entropy(&buf) > 7.5 {
+                    is_inc = true;
+                }
+            }
+        }
+        if is_inc {
+            incomp = incomp.saturating_add(size);
+        }
+    }
+    if total == 0 {
+        0.0
+    } else {
+        incomp as f64 / total as f64
+    }
+}
+
 pub fn create_archive(
     app: &AppHandle,
     tasks: Arc<Mutex<HashMap<u32, TaskHandle>>>,
@@ -1048,18 +1170,25 @@ pub fn create_archive(
         return Err("Kaynak seçilmedi".into());
     }
     let mut c = base_cmd(app)?;
-    // `-bb1` is what turns the single repainted percentage line into a stream
-    // of `PERCENT [N] + name` lines, so the window can show live progress.
-    c.arg("a").arg("-y").arg("-sccUTF-8").arg("-bsp1").arg("-bb1");
+    // `-bb1` turns the repainted percentage line into `PERCENT [N] + name`,
+    // `-mmt=on` enables multi-threaded compression (≈1.5x on many files).
+    c.arg("a").arg("-y").arg("-sccUTF-8").arg("-bsp1").arg("-bb1").arg("-mmt=on");
     let fmt = format.filter(|f| !f.is_empty()).unwrap_or_else(|| guess_format(output));
     if fmt == "tar.gz" {
         return create_tar_gz(app, tasks, task_id, output, sources, level);
     }
     c.arg(format!("-t{fmt}"));
-    if let Some(l) = level {
-        if l > 0 {
-            c.arg(format!("-mx{l}"));
-        }
+    // Smart store: if most of the payload is already-compressed data (media,
+    // archives, executables) compression only wastes CPU and time.
+    let ratio = incompressible_ratio(&sources);
+    let effective_level = if ratio >= 0.6 { 0 } else { level.unwrap_or(5) };
+    if effective_level > 0 {
+        c.arg(format!("-mx{effective_level}"));
+    }
+    if fmt == "7z" {
+        // Non-solid blocks extract faster (no need to decompress a whole solid
+        // block) and allow parallel extraction.
+        c.arg("-ms=off");
     }
     if let Some(p) = password {
         if !p.is_empty() {
@@ -1126,6 +1255,7 @@ fn create_tar_gz(
         .arg("-sccUTF-8")
         .arg("-bsp1")
         .arg("-bb1")
+        .arg("-mmt=on")
         .arg("-ttar")
         .arg("--")
         .arg(&tmp_tar);
@@ -1143,6 +1273,7 @@ fn create_tar_gz(
         .arg("-sccUTF-8")
         .arg("-bsp1")
         .arg("-bb1")
+        .arg("-mmt=on")
         .arg("-tgzip");
     if let Some(l) = level {
         if l > 0 {
