@@ -18,6 +18,12 @@
 
 ---
 
+## Download and try ZipForge
+
+[**Download v0.4.2 for Windows, Linux or macOS**](https://github.com/shayan1019/zipforge/releases/tag/v0.4.2) · [All releases](https://github.com/shayan1019/zipforge/releases) · [Report an issue](https://github.com/shayan1019/zipforge/issues)
+
+Start with a small non-sensitive archive: open it, browse or search the entries, and extract selected files. The v0.4.2 release notes describe multi-threaded compression, cached archive listings and smart-store behavior. Review platform-specific signing notes before installing.
+
 ## Why zipforge?
 
 - **Fast** — powered by the battle-tested 7-Zip engine (native C/C++), wrapped in a small Rust core.
@@ -171,6 +177,10 @@ being replaced.
 - [ ] Auto-update
 - [ ] Code-signed builds (SmartScreen reputation, Apple notarization)
 - [ ] tar.xz / tar.zst creation
+
+## Feedback and contributions
+
+If ZipForge is useful, consider starring it. For issues, include OS, app version, archive format and a reproducible example without private file contents or passwords. [Open an issue](https://github.com/shayan1019/zipforge/issues).
 
 ## License
 
