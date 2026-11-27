@@ -180,6 +180,8 @@ being replaced.
 
 ## Feedback and contributions
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local development and pull-request guidance.
+
 If ZipForge is useful, consider starring it. For issues, include OS, app version, archive format and a reproducible example without private file contents or passwords. [Open an issue](https://github.com/shayan1019/zipforge/issues).
 
 ## License
