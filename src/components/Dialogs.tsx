@@ -38,6 +38,7 @@ export function ExtractDialog(props: {
 
   return (
     <Modal
+      closeLabel={t("close")}
       open={open}
       title={t("extractTitle")}
       onClose={onClose}
@@ -79,7 +80,7 @@ export function ExtractDialog(props: {
           </div>
         </div>
         <div className="text-xs text-zinc-400">
-          {count} {t("itemCount")}
+          {count} {t("itemCount", { n: count })}
         </div>
       </div>
     </Modal>
@@ -172,6 +173,7 @@ export function CreateDialog(props: {
 
   return (
     <Modal
+      closeLabel={t("close")}
       open={open}
       title={t("createTitle")}
       onClose={onClose}
@@ -182,7 +184,7 @@ export function CreateDialog(props: {
             {t("cancel")}
           </button>
           <button className="btn btn-primary" disabled={!canStart} onClick={start}>
-            {t("create")}
+            {t("createAction")}
           </button>
         </>
       }
@@ -309,6 +311,7 @@ export function PasswordDialog(props: {
 
   return (
     <Modal
+      closeLabel={t("close")}
       open={open}
       title={t("passwordNeeded")}
       onClose={onClose}

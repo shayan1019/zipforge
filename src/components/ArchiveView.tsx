@@ -23,6 +23,7 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 
 export default function ArchiveView(props: {
   t: (k: string, vars?: Record<string, string | number>) => string;
+  lang: string;
   listing: Listing;
   selected: Set<string>;
   onToggle: (name: string) => void;
@@ -31,7 +32,7 @@ export default function ArchiveView(props: {
   onTest: () => void;
   busy: boolean;
 }) {
-  const { t, listing, selected, onToggle, onSetSelection, onExtract, onTest, busy } = props;
+  const { t, lang, listing, selected, onToggle, onSetSelection, onExtract, onTest, busy } = props;
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const [scrollTop, setScrollTop] = useState(0);
@@ -155,7 +156,7 @@ export default function ArchiveView(props: {
             {info.encrypted && <Lock size={12} className="shrink-0 text-amber-500" />}
           </div>
           <div className="text-xs text-zinc-400">
-            {fmtBytes(info.physicalSize)} · {info.entries} {t("items")}
+            {fmtBytes(info.physicalSize, lang)} · {info.entries} {t("items", { n: info.entries })}
             {query.trim() ? ` · ${total} / ${info.entries}` : ""}
           </div>
         </div>
@@ -240,12 +241,12 @@ export default function ArchiveView(props: {
                     </div>
                   </td>
                   <td className="border-b border-zinc-100 px-2 py-1.5 text-right tabular-nums dark:border-zinc-800/60">
-                    {e.isDir ? "" : fmtBytes(e.size)}
+                    {e.isDir ? "" : fmtBytes(e.size, lang)}
                   </td>
                   <td className="border-b border-zinc-100 px-2 py-1.5 text-right tabular-nums text-zinc-400 dark:border-zinc-800/60">
-                    {e.isDir || !e.packedSize ? "" : fmtBytes(e.packedSize)}
+                    {e.isDir || !e.packedSize ? "" : fmtBytes(e.packedSize, lang)}
                   </td>
-                  <td className="border-b border-zinc-100 px-2 py-1.5 text-xs text-zinc-400 dark:border-zinc-800/60">{fmtDate(e.modified)}</td>
+                  <td className="border-b border-zinc-100 px-2 py-1.5 text-xs text-zinc-400 dark:border-zinc-800/60">{fmtDate(e.modified, lang)}</td>
                 </tr>
               );
             })}
@@ -267,8 +268,8 @@ export default function ArchiveView(props: {
 
       <div className="mt-2 flex h-7 shrink-0 items-center gap-2 text-xs text-zinc-400">
         <span>
-          {selected.size} {t("selectedCount")}
-          {selected.size > 0 ? ` · ${t("totalSize")} ${fmtBytes(selectedTotal)}` : ""}
+          {selected.size} {t("selectedCount", { n: selected.size })}
+          {selected.size > 0 ? ` · ${t("totalSize")} ${fmtBytes(selectedTotal, lang)}` : ""}
         </span>
         {selected.size > 0 && (
           <button className="text-indigo-500 hover:underline" onClick={() => onSetSelection([])}>

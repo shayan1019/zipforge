@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 export default function Modal(props: {
   open: boolean;
   title: string;
+  closeLabel: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -17,7 +18,7 @@ export default function Modal(props: {
       <div className="card relative w-full shadow-2xl shadow-zinc-950/20" style={{ maxWidth: width ?? 560 }}>
         <div className="flex h-12 items-center justify-between border-b border-zinc-200 px-5 dark:border-zinc-800">
           <h2 className="text-sm font-semibold">{title}</h2>
-          <button className="btn-icon" onClick={onClose} aria-label="close">
+          <button className="btn-icon" onClick={onClose} aria-label={props.closeLabel}>
             <X size={16} />
           </button>
         </div>

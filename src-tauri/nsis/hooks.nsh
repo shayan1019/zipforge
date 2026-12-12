@@ -1,7 +1,7 @@
 ﻿; zipforge NSIS installer hooks.
 ; Registers Explorer context-menu entries for the current user (HKCU) and
 ; removes them again on uninstall. Menu labels follow the Windows UI language
-; (Turkish on Turkish Windows, English elsewhere) and always point at the
+; (Turkish, Brazilian Portuguese or English) and always point at the
 ; installed executable.
 
 !include LogicLib.nsh
@@ -38,7 +38,7 @@ DeleteRegKey HKCU "Software\Classes\${ROOT}\shell\${VERB}"
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-; Menu labels: Turkish for Turkish Windows (1055), English otherwise.
+; Menu labels: Turkish (1055), Brazilian Portuguese (1046), English otherwise.
 System::Call 'kernel32::GetUserDefaultUILanguage() i .r0'
 StrCpy $R1 "Add to zipforge archive"
 StrCpy $R2 "Open with zipforge"
@@ -49,6 +49,11 @@ StrCpy $R1 "zipforge ile arşivle"
 StrCpy $R2 "zipforge ile aç"
 StrCpy $R3 "zipforge ile buraya çıkart"
 StrCpy $R4 "zipforge ile klasöre çıkart"
+${ElseIf} $0 == 1046
+StrCpy $R1 "Compactar com o ZipForge"
+StrCpy $R2 "Abrir com o ZipForge"
+StrCpy $R3 "Extrair aqui com o ZipForge"
+StrCpy $R4 "Extrair para uma pasta com o ZipForge"
 ${EndIf}
 
 ; Folder / file / background "add to archive"

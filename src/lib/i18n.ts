@@ -1,12 +1,79 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-export type Lang = "tr" | "en";
+export type Lang = "tr" | "en" | "pt-BR";
 
 const T: Record<Lang, Record<string, string>> = {
+  "pt-BR": {
+    appTagline: "gerenciador de arquivos compactados",
+    open: "Abrir arquivo",
+    create: "Novo arquivo",
+    extract: "Extrair",
+    test: "Testar",
+    cancel: "Cancelar",
+    start: "Iniciar",
+    browse: "Procurar…",
+    dropTitle: "Solte os arquivos aqui",
+    dropHint: "Abra arquivos ZIP, 7Z, RAR, TAR, GZ, ISO e outros formatos",
+    archivesFilter: "Arquivos compactados",
+    allFiles: "Todos os arquivos",
+    extractTitle: "Extrair arquivos",
+    destFolder: "Pasta de destino",
+    existingFiles: "Se o arquivo já existir",
+    owOverwrite: "Substituir",
+    owSkip: "Ignorar",
+    owRename: "Renomear",
+    password: "Senha",
+    passwordOptional: "Senha (opcional)",
+    passwordNeeded: "Arquivo protegido por senha",
+    passwordHint: "Digite a senha para continuar",
+    createTitle: "Criar arquivo compactado",
+    createAction: "Criar",
+    sources: "Itens para compactar",
+    addFiles: "Adicionar arquivos",
+    addFolder: "Adicionar pasta",
+    noSources: "Nenhum arquivo ou pasta selecionado",
+    output: "Arquivo de destino",
+    format: "Formato",
+    level: "Compactação",
+    lvlFast: "Rápida",
+    lvlNormal: "Normal",
+    lvlMax: "Máxima",
+    split: "Tamanho de cada parte",
+    splitNone: "Não dividir",
+    itemCount: "itens",
+    selectedCount: "selecionados",
+    clear: "Limpar seleção",
+    selectAll: "Selecionar tudo",
+    searchPlaceholder: "Pesquisar…",
+    colName: "Nome",
+    colSize: "Tamanho",
+    colPacked: "Compactado",
+    colModified: "Modificado em",
+    ready: "Pronto",
+    extracting: "Extraindo",
+    creating: "Compactando",
+    testing: "Testando",
+    extractDone: "Extração concluída",
+    createDone: "Arquivo criado",
+    testDone: "Teste concluído sem erros",
+    cancelled: "Operação cancelada",
+    revealFolder: "Abrir pasta",
+    error: "Erro",
+    noEntries: "Nenhum item para exibir",
+    noMatch: "Nenhum item encontrado",
+    truncated: "Exibindo os primeiros {n} itens",
+    totalSize: "Total",
+    items: "itens",
+    theme: "Tema",
+    language: "Idioma",
+    close: "Fechar",
+    opening: "Lendo arquivo…",
+  },
   tr: {
     appTagline: "modern arşiv yöneticisi",
     open: "Arşiv Aç",
     create: "Yeni Arşiv",
+    createAction: "Yeni Arşiv",
     extract: "Çıkar",
     test: "Test Et",
     cancel: "İptal",
@@ -72,6 +139,7 @@ const T: Record<Lang, Record<string, string>> = {
     appTagline: "modern archive manager",
     open: "Open Archive",
     create: "New Archive",
+    createAction: "New Archive",
     extract: "Extract",
     test: "Test",
     cancel: "Cancel",
@@ -138,9 +206,15 @@ const T: Record<Lang, Record<string, string>> = {
 export function useI18n() {
   const [lang, setLangState] = useState<Lang>(() => {
     const saved = localStorage.getItem("zf.lang");
-    if (saved === "tr" || saved === "en") return saved;
-    return navigator.language.toLowerCase().startsWith("tr") ? "tr" : "en";
+    if (saved === "tr" || saved === "en" || saved === "pt-BR") return saved;
+    const locale = navigator.language.toLowerCase();
+    if (locale === "pt-br" || locale === "pt") return "pt-BR";
+    return locale.startsWith("tr") ? "tr" : "en";
   });
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
@@ -149,6 +223,10 @@ export function useI18n() {
 
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) => {
+      if (lang === "pt-BR" && vars?.n === 1) {
+        if (key === "items" || key === "itemCount") return "item";
+        if (key === "selectedCount") return "selecionado";
+      }
       let s = T[lang][key] ?? key;
       if (vars) {
         for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));

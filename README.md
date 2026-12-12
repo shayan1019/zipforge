@@ -28,7 +28,7 @@ Start with a small non-sensitive archive: open it, browse or search the entries,
 
 - **Fast** — powered by the battle-tested 7-Zip engine (native C/C++), wrapped in a small Rust core.
 - **Lightweight** — a Tauri app: uses the system WebView2 instead of bundling a browser (~10 MB installer vs ~150 MB for Electron apps).
-- **Modern UI** — clean dark/light interface, drag & drop, keyboard-friendly, Turkish + English, no ads, no nag screens.
+- **Modern UI** — clean dark/light interface, drag & drop, keyboard-friendly, Turkish, English and Brazilian Portuguese, no ads, no nag screens.
 - **Honest formats** — opens everything you throw at it, creates the formats everyone actually uses.
 
 ## Features
@@ -42,7 +42,7 @@ Start with a small non-sensitive archive: open it, browse or search the entries,
 - Password-protected archives: prompts once, works across extract/test
 - Archive integrity test
 - Drag & drop files straight onto the window
-- Dark / light theme (follows the system), TR / EN UI
+- Dark / light theme (follows the system), TR / EN / PT-BR UI
 - Overwrite / skip / rename policies on extraction
 - **Explorer context menu** — create, open and extract archives straight from right-click (Windows, see below)
 
@@ -65,7 +65,7 @@ registered as `Player`, which makes the shell launch one process per selected it
 is single-instance and merges those launches into one Create dialog.
 
 > Windows 11: the entries live in the classic menu — press **Shift+F10** or choose **Show more options**.
-> Menu labels follow your Windows display language (Turkish / English).
+> Menu labels follow your Windows display language (Turkish / Brazilian Portuguese / English).
 
 ![zipforge in the Windows Explorer context menu](docs/explorer-menu.png)
 
